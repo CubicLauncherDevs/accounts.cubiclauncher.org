@@ -21,6 +21,30 @@ VITE_AUTH_API_URL=http://localhost:8787
 
 Vite usa un proxy `/api` durante desarrollo. En producción, el navegador llama directamente al Worker. El dominio del frontend debe estar en `WEB_ORIGINS` y en `ACCOUNT_URL` del Worker.
 
+El servidor de desarrollo también aplica el reto proof-of-work. Para omitirlo mientras trabajás localmente:
+
+```sh
+CHALLENGE_DISABLED=1 bun run dev
+```
+
+## Verificación proof-of-work
+
+Las navegaciones HTML pasan por un reto estilo [Anubis](https://github.com/TecharoHQ/anubis) antes de cargar el SPA:
+
+- El Worker emite un token firmado con `CHALLENGE_SECRET` y lo entrega en una página autocontenida.
+- El navegador resuelve un SHA-256 con dificultad configurable y envía el `nonce` a `/__challenge/verify`.
+- Si es correcto, se guarda la cookie `__cl_pow` durante 7 días. Es `HttpOnly`, `Secure` en HTTPS, `SameSite=Lax` y está ligada a la IP.
+- Assets, fuentes, imágenes, favicon, `theme-init.js` y `__challenge/*` no requieren reto.
+- El hash de la URL se conserva, así que el callback `#code=...` de Discord sigue funcionando.
+
+En producción, `CHALLENGE_SECRET` es obligatorio y debe tener al menos 16 caracteres. Se configura como secreto de Cloudflare, nunca en `wrangler.toml`:
+
+```sh
+bunx wrangler secret put CHALLENGE_SECRET
+```
+
+Opcionalmente, `CHALLENGE_DIFFICULTY` acepta valores de 1 a 8 (por defecto 4). No configures `CHALLENGE_DISABLED` en producción.
+
 ## Comprobaciones
 
 ```sh
@@ -33,12 +57,26 @@ Los tests E2E simulan Discord y la API e incluyen login, registro, generación d
 
 ## Publicación
 
-La configuración existente de Vercel sigue siendo válida. La única variable pública es:
+El despliegue de producción es un Cloudflare Worker que sirve `dist/` y aplica el reto proof-of-work. La única variable pública es:
 
 ```dotenv
 VITE_AUTH_API_URL=https://auth.cubiclauncher.org
 ```
 
-No pongas secretos de Discord en variables `VITE_*`. La política CSP de `vercel.json` permite la API y las texturas de `auth.cubiclauncher.org`. Si cambiás ese dominio, actualizá también CSP.
+No pongas secretos de Discord ni `CHALLENGE_SECRET` en variables `VITE_*`. La política CSP del Worker permite la API y las texturas de `auth.cubiclauncher.org`; si cambiás ese dominio, actualizá la CSP en `src/security/challenge-handler.ts` y en `vercel.json`.
+
+```sh
+bun run build
+bunx wrangler secret put CHALLENGE_SECRET
+bun run deploy
+```
+
+Para probar el Worker real en local:
+
+```sh
+bun run dev:worker
+```
+
+`vercel.json` queda como configuración histórica. Un despliegue en Vercel no aplica el reto proof-of-work; para eso hace falta el Worker de Cloudflare o un middleware equivalente.
 
 El procedimiento completo del Worker y la web está en [la guía de despliegue de CubAuth](../CubAuth/DEPLOY.md).

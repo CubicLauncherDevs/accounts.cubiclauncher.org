@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "run-p type-check \"build-only {@}\" --",
     "preview": "vite preview",
-    "deploy": "wrangler deploy",
+    "deploy": "bun run build && wrangler deploy",
+    "dev:worker": "bun run build && wrangler dev",
     "test:unit": "vitest",
     "test:e2e": "bun run build && playwright test",
     "build-only": "vite build",
@@ -50,7 +51,8 @@
     "vite-plugin-vue-devtools": "^8.2.1",
     "vitest": "^4.1.11",
     "vue-eslint-parser": "^10.4.1",
-    "vue-tsc": "^3.3.11"
+    "vue-tsc": "^3.3.11",
+    "wrangler": "^4.157.0"
   },
   "engines": {
     "node": "24.x"
