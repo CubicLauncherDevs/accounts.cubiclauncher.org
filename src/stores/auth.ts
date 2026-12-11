@@ -2,12 +2,15 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import {
   ApiError,
+  parseCape,
   parseSkin,
   post,
   request,
   type AccountDetails,
   type AuthSession,
+  type CapeOption,
   type FullProfile,
+  type PlayerCape,
   type PlayerSkin,
   type SkinModel,
 } from '@/lib/api'
@@ -32,6 +35,9 @@ function validSession(value: unknown): value is AuthSession {
 export const useAuthStore = defineStore('auth', () => {
   const session = ref<AuthSession | null>(null)
   const skin = ref<PlayerSkin | null>(null)
+  const cape = ref<PlayerCape | null>(null)
+  const capes = ref<CapeOption[]>([])
+  const capesLoaded = ref(false)
   const profileLoaded = ref(false)
   const account = ref<AccountDetails | null>(null)
   const restoreError = ref<unknown>(null)
@@ -53,6 +59,9 @@ export const useAuthStore = defineStore('auth', () => {
     generation++
     session.value = null
     skin.value = null
+    cape.value = null
+    capes.value = []
+    capesLoaded.value = false
     profileLoaded.value = false
     account.value = null
     persist(null)
@@ -135,6 +144,9 @@ export const useAuthStore = defineStore('auth', () => {
     generation++
     session.value = result
     skin.value = null
+    cape.value = null
+    capes.value = []
+    capesLoaded.value = false
     profileLoaded.value = false
     account.value = null
     restoreError.value = null
@@ -218,19 +230,35 @@ export const useAuthStore = defineStore('auth', () => {
     if (!data || data.id !== id || !Array.isArray(data.properties))
       throw new ApiError('No se encontró tu perfil.', 404, 'ProfileMissing')
     skin.value = parseSkin(data)
+    cape.value = parseCape(data)
     profileLoaded.value = true
   }
 
-  async function skinRequest(options: RequestInit) {
+  async function loadCapes() {
+    if (!session.value) return
+    const id = session.value.selectedProfile.id,
+      revision = generation
+    const data = await textureRequest<{ capes: CapeOption[]; selected: string | null }>(
+      `/api/user/profile/${id}/capes`,
+    )
+    if (revision !== generation) return
+    if (!data || !Array.isArray(data.capes))
+      throw new ApiError('No se pudieron cargar tus capas.', 502, 'InvalidResponse')
+    capes.value = data.capes.filter(
+      (item) => item && typeof item.id === 'string' && typeof item.url === 'string',
+    )
+    const selected = capes.value.find((item) => item.id === data.selected)
+    cape.value = selected ? { url: selected.url } : null
+    capesLoaded.value = true
+  }
+
+  async function textureRequest<T = null>(path: string, options: RequestInit = {}): Promise<T> {
     const current = session.value
     if (!current) throw new ApiError('Iniciá sesión para continuar.', 401, 'SessionExpired')
     const headers = new Headers(options.headers)
     headers.set('Authorization', `Bearer ${current.accessToken}`)
     try {
-      await request(`/api/user/profile/${current.selectedProfile.id}/skin`, {
-        ...options,
-        headers,
-      })
+      return await request<T>(path, { ...options, headers })
     } catch (error) {
       if (error instanceof ApiError && [401, 403].includes(error.status)) {
         clear()
@@ -241,17 +269,67 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function saveSkin(file: File, model: SkinModel) {
+    const current = session.value
+    if (!current) throw new ApiError('Iniciá sesión para continuar.', 401, 'SessionExpired')
     const form = new FormData()
     form.set('file', file)
     form.set('model', model === 'slim' ? 'slim' : '')
-    await skinRequest({ method: 'PUT', body: form })
+    await textureRequest(`/api/user/profile/${current.selectedProfile.id}/skin`, {
+      method: 'PUT',
+      body: form,
+    })
     profileLoaded.value = false
   }
 
   async function deleteSkin() {
-    await skinRequest({ method: 'DELETE' })
+    const current = session.value
+    if (!current) throw new ApiError('Iniciá sesión para continuar.', 401, 'SessionExpired')
+    await textureRequest(`/api/user/profile/${current.selectedProfile.id}/skin`, {
+      method: 'DELETE',
+    })
     skin.value = null
     profileLoaded.value = true
+  }
+
+  async function uploadCape(file: File) {
+    const current = session.value
+    if (!current) throw new ApiError('Iniciá sesión para continuar.', 401, 'SessionExpired')
+    const form = new FormData()
+    form.set('file', file)
+    const result = await textureRequest<{ cape: CapeOption }>(
+      `/api/user/profile/${current.selectedProfile.id}/capes`,
+      { method: 'POST', body: form },
+    )
+    capes.value = [
+      result.cape,
+      ...capes.value.filter((item) => item.id !== result.cape.id && item.url !== result.cape.url),
+    ]
+    cape.value = { url: result.cape.url }
+    capesLoaded.value = true
+  }
+
+  async function selectCape(capeId: string | null) {
+    const current = session.value
+    if (!current) throw new ApiError('Iniciá sesión para continuar.', 401, 'SessionExpired')
+    await textureRequest(`/api/user/profile/${current.selectedProfile.id}/cape`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ capeId }),
+    })
+    const selected = capeId ? capes.value.find((item) => item.id === capeId) : null
+    cape.value = selected ? { url: selected.url } : null
+  }
+
+  async function deleteCape(capeId: string) {
+    const current = session.value
+    if (!current) throw new ApiError('Iniciá sesión para continuar.', 401, 'SessionExpired')
+    const removed = capes.value.find((item) => item.id === capeId)
+    await textureRequest(
+      `/api/user/profile/${current.selectedProfile.id}/capes/${encodeURIComponent(capeId)}`,
+      { method: 'DELETE' },
+    )
+    capes.value = capes.value.filter((item) => item.id !== capeId)
+    if (removed && cape.value?.url === removed.url) cape.value = null
   }
 
   function replaceSession(value: AuthSession) {
@@ -342,8 +420,11 @@ export const useAuthStore = defineStore('auth', () => {
   return {
     session,
     skin,
+    cape,
+    capes,
     profile,
     profileLoaded,
+    capesLoaded,
     account,
     restoreError,
     notice,
@@ -354,8 +435,12 @@ export const useAuthStore = defineStore('auth', () => {
     registerDiscord,
     logout,
     loadProfile,
+    loadCapes,
     saveSkin,
     deleteSkin,
+    uploadCape,
+    selectCape,
+    deleteCape,
     loadAccount,
     changeUsername,
     generateLauncherToken,

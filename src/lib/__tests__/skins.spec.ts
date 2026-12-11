@@ -1,6 +1,6 @@
 import { File as NodeFile } from 'node:buffer'
 import { describe, expect, it } from 'vitest'
-import { MAX_SKIN_BYTES, validateSkinFile } from '../skins'
+import { MAX_SKIN_BYTES, validateCapeFile, validateSkinFile } from '../skins'
 
 function file(width: number, height: number, interlace = 0) {
   const header = new Uint8Array(33)
@@ -17,6 +17,11 @@ describe('skin preflight validation', () => {
   it('accepts the two supported dimensions', async () => {
     expect(await validateSkinFile(file(64, 64))).toEqual({ width: 64, height: 64 })
     expect(await validateSkinFile(file(64, 32))).toEqual({ width: 64, height: 32 })
+  })
+  it('accepts only 64 × 32 cape files', async () => {
+    expect(await validateCapeFile(file(64, 32))).toEqual({ width: 64, height: 32 })
+    await expect(validateCapeFile(file(64, 64))).rejects.toThrow('64 × 32')
+    await expect(validateCapeFile(file(64, 32, 1))).rejects.toThrow('entrelazado')
   })
   it('rejects invalid dimensions and interlaced files before image decoding', async () => {
     await expect(validateSkinFile(file(8192, 8192))).rejects.toThrow('64 × 64')

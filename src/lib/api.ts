@@ -20,6 +20,14 @@ export interface PlayerSkin {
   url: string
   model: SkinModel
 }
+export interface PlayerCape {
+  url: string
+}
+export interface CapeOption {
+  id: string
+  url: string
+  createdAt: string
+}
 export interface AccountDetails {
   discordEmail?: string | null
   discordId: string
@@ -66,6 +74,7 @@ const messages: Record<string, string> = {
   ConfigurationError: 'El servicio todavía necesita configuración. Contactá al administrador.',
   DatabaseFunctionMissing: 'El servicio de base de datos no está disponible.',
   UsernameTaken: 'Ese nombre de Minecraft ya está en uso.',
+  CapeLimitReached: 'Podés guardar hasta 10 capas. Eliminá una antes de subir otra.',
 }
 
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -144,28 +153,57 @@ export const post = <T>(path: string, body: unknown) =>
     body: JSON.stringify(body),
   })
 
-export function parseSkin(profile: FullProfile): PlayerSkin | null {
+function textureUrl(value: unknown): string {
+  if (typeof value !== 'string') throw new Error('Invalid URL')
+  const url = new URL(value)
+  const localDevelopment =
+    import.meta.env.DEV &&
+    url.protocol === 'http:' &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) &&
+    url.origin === new URL(API_URL).origin
+  if (url.username || url.password || (url.protocol !== 'https:' && !localDevelopment))
+    throw new Error('Invalid URL')
+  return value
+}
+
+function texturesProperty(profile: FullProfile): unknown {
   const property = profile.properties.find((item) => item.name === 'textures')
   if (!property) return null
-  try {
-    const json = JSON.parse(atob(property.value)) as {
-      textures?: { SKIN?: { url?: unknown; metadata?: { model?: string } } }
+  return JSON.parse(atob(property.value)) as {
+    textures?: {
+      SKIN?: { url?: unknown; metadata?: { model?: string } }
+      CAPE?: { url?: unknown }
     }
-    const skin = json.textures?.SKIN
+  }
+}
+
+export function parseSkin(profile: FullProfile): PlayerSkin | null {
+  try {
+    const json = texturesProperty(profile) as {
+      textures?: { SKIN?: { url?: unknown; metadata?: { model?: string } } }
+    } | null
+    const skin = json?.textures?.SKIN
     if (!skin) return null
-    if (typeof skin.url !== 'string') throw new Error('Invalid URL')
-    const url = new URL(skin.url)
-    const localDevelopment =
-      import.meta.env.DEV &&
-      url.protocol === 'http:' &&
-      ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) &&
-      url.origin === new URL(API_URL).origin
-    if (url.username || url.password || (url.protocol !== 'https:' && !localDevelopment))
-      throw new Error('Invalid URL')
-    return { url: skin.url, model: skin.metadata?.model === 'slim' ? 'slim' : 'default' }
+    return { url: textureUrl(skin.url), model: skin.metadata?.model === 'slim' ? 'slim' : 'default' }
   } catch {
     throw new ApiError(
       'No se pudo interpretar la skin guardada en tu perfil.',
+      502,
+      'InvalidProfile',
+    )
+  }
+}
+
+export function parseCape(profile: FullProfile): PlayerCape | null {
+  try {
+    const json = texturesProperty(profile) as {
+      textures?: { CAPE?: { url?: unknown } }
+    } | null
+    const cape = json?.textures?.CAPE
+    return cape ? { url: textureUrl(cape.url) } : null
+  } catch {
+    throw new ApiError(
+      'No se pudo interpretar la capa guardada en tu perfil.',
       502,
       'InvalidProfile',
     )

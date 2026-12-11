@@ -9,14 +9,15 @@ import {
   PhPlay,
   PhStack,
   PhCube,
+  PhFlagBanner,
 } from '@phosphor-icons/vue'
 import type { Render } from 'skin3d'
 import type { SkinModel } from '@/lib/api'
 import { referenceSkin } from '@/lib/skins'
 
 const props = withDefaults(
-  defineProps<{ src: string | null; model: SkinModel; compact?: boolean }>(),
-  { compact: false },
+  defineProps<{ src: string | null; model: SkinModel; cape?: string | null; compact?: boolean }>(),
+  { cape: null, compact: false },
 )
 const canvas = ref<HTMLCanvasElement>(),
   container = ref<HTMLDivElement>()
@@ -27,7 +28,9 @@ const loading = ref(true),
 const animation = ref<'none' | 'idle' | 'walk' | 'run'>('idle')
 const paused = ref(false),
   rotate = ref(false),
-  outerLayer = ref(true)
+  outerLayer = ref(true),
+  showCape = ref(true),
+  capeReady = ref(false)
 const showControls = computed(() => !props.compact)
 let viewer: Render | undefined
 let library: typeof import('skin3d') | undefined
@@ -51,6 +54,8 @@ function applyControls() {
   viewer.autoRotate = rotate.value && !paused.value
   viewer.autoRotateSpeed = 0.35
   viewer.playerObject.skin.setOuterLayerVisible(outerLayer.value)
+  viewer.playerObject.backEquipment =
+    showCape.value && capeReady.value ? 'cape' : null
 }
 function visibility() {
   if (viewer) viewer.renderPaused = document.hidden || !visible
@@ -69,7 +74,22 @@ async function loadTexture() {
   try {
     await viewer.loadSkin(props.src ?? placeholder, { model: props.model })
     if (!alive || current !== loadId) return
+    if (props.cape) {
+      try {
+        await viewer.loadCape(props.cape)
+        capeReady.value = true
+      } catch {
+        viewer.resetCape()
+        capeReady.value = false
+      }
+    } else {
+      viewer.resetCape()
+      capeReady.value = false
+    }
+    if (!alive || current !== loadId) return
     viewer.playerObject.skin.setOuterLayerVisible(outerLayer.value)
+    viewer.playerObject.backEquipment =
+      showCape.value && capeReady.value ? 'cape' : null
     active.value = true
   } catch {
     if (alive && current === loadId) {
@@ -142,10 +162,10 @@ function retry() {
   else void initViewer()
 }
 
-watch([() => props.src, () => props.model], () => {
+watch([() => props.src, () => props.model, () => props.cape], () => {
   void loadTexture()
 })
-watch([animation, paused, rotate, outerLayer], applyControls)
+watch([animation, paused, rotate, outerLayer, showCape], applyControls)
 onMounted(() => {
   placeholder = referenceSkin()
   fallback.value = placeholder.toDataURL('image/png')
@@ -268,6 +288,12 @@ onBeforeUnmount(() => {
       <label class="checkbox-field"
         ><input v-model="outerLayer" type="checkbox" /><PhStack :size="15" /> Mostrar segunda
         capa</label
+      >
+      <label v-if="cape" class="checkbox-field"
+        ><input v-model="showCape" type="checkbox" :disabled="!capeReady" /><PhFlagBanner
+          :size="15"
+        />
+        Mostrar capa</label
       >
     </fieldset>
   </div>

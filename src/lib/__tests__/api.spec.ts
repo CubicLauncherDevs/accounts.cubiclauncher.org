@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, parseSkin, request } from '../api'
+import { ApiError, parseCape, parseSkin, request } from '../api'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -98,6 +98,20 @@ describe('API errors and texture payloads', () => {
         name: 'Player',
         properties: [{ name: 'textures', value: 'invalid base64' }],
       }),
+    ).toThrow(ApiError)
+  })
+  it('decodes saved capes and rejects malformed or non-HTTPS cape textures', () => {
+    const profile = (value: unknown) => ({
+      id: 'a'.repeat(32),
+      name: 'Player',
+      properties: [{ name: 'textures', value: btoa(JSON.stringify(value)) }],
+    })
+    expect(parseCape(profile({ textures: { CAPE: { url: 'https://example.com/cape' } } }))).toEqual({
+      url: 'https://example.com/cape',
+    })
+    expect(parseCape(profile({ textures: {} }))).toBeNull()
+    expect(() =>
+      parseCape(profile({ textures: { CAPE: { url: 'javascript:alert(1)' } } })),
     ).toThrow(ApiError)
   })
 })

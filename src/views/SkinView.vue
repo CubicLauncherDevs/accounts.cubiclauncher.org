@@ -292,7 +292,7 @@ onBeforeUnmount(() => {
     </div>
     <section class="panel editor-viewer-panel" aria-label="Vista previa de tu skin">
       <div v-if="loading" class="viewer-loading"><span class="spinner" /> Cargando perfil…</div>
-      <SkinViewer v-else :src="preview" :model="model" />
+      <SkinViewer v-else :src="preview" :model="model" :cape="auth.cape?.url ?? null" />
       <div class="viewer-credit">
         Visor interactivo con
         <a href="https://skin3d.cosmicfi.dev" target="_blank" rel="noreferrer">skin3d</a>

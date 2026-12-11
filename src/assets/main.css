@@ -899,6 +899,13 @@
   border-color: var(--cl-muted);
   background: var(--cl-elevated);
 }
+.drop-zone.disabled,
+.drop-zone.disabled:hover {
+  opacity: 0.55;
+  border-color: var(--cl-border);
+  background: var(--cl-base);
+  cursor: not-allowed;
+}
 .drop-zone:focus-within {
   outline: 2px solid var(--cl-accent);
   outline-offset: 3px;
@@ -1009,6 +1016,106 @@
 }
 .editor-actions .button-primary {
   flex: 1;
+}
+.cape-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  gap: 14px;
+}
+.cape-card {
+  position: relative;
+  min-width: 0;
+}
+.cape-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 9px;
+  border: 1px solid var(--cl-border);
+  border-radius: 6px;
+  background: var(--cl-base);
+  color: var(--cl-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.cape-option:hover,
+.cape-option:focus-visible {
+  border-color: var(--cl-border-hover);
+  background: var(--cl-elevated);
+}
+.cape-option.selected {
+  border-color: var(--cl-text);
+  background: var(--cl-elevated);
+}
+.cape-thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  object-fit: contain;
+  image-rendering: pixelated;
+  border-radius: 3px;
+  background:
+    repeating-conic-gradient(var(--cl-elevated) 0% 25%, var(--cl-base) 0% 50%) 50% / 12px 12px;
+}
+.cape-none {
+  display: grid;
+  place-items: center;
+  color: var(--cl-dim);
+  border: 1px dashed var(--cl-border);
+}
+.cape-name {
+  overflow: hidden;
+  font-size: 10px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cape-check {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  padding: 2px;
+  border-radius: 50%;
+  color: var(--cl-success);
+  background: var(--cl-surface);
+}
+.cape-delete {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  border: 1px solid var(--cl-border);
+  border-radius: 5px;
+  color: var(--cl-muted);
+  background: var(--cl-surface);
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
+}
+.cape-delete:hover,
+.cape-delete:focus-visible {
+  color: var(--cl-danger);
+  border-color: var(--cl-danger);
+}
+.cape-empty {
+  margin-top: 14px;
+}
+.cape-upload {
+  margin-top: 18px;
+}
+.cape-drop-zone {
+  min-height: 145px;
 }
 .remove-panel {
   display: flex;

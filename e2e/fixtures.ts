@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test'
 
 export const API = 'https://auth.cubiclauncher.org'
 export const TEXTURE = API + '/textures/' + 'f'.repeat(64)
+export const CAPE_TEXTURE = API + '/textures/' + 'd'.repeat(64)
 export const session = {
   accessToken: 'a'.repeat(64),
   clientToken: 'client-e2e',
@@ -61,6 +62,10 @@ export async function mockApi(
     model: 'default',
     uploads: 0,
     deletes: 0,
+    capes: [] as { id: string; url: string; createdAt: string }[],
+    selectedCape: null as string | null,
+    capeUploads: 0,
+    capeDeletes: 0,
     registrations: 0,
     invalidations: 0,
     accountDeletes: 0,
@@ -201,14 +206,49 @@ export async function mockApi(
             name: 'textures',
             value: Buffer.from(
               JSON.stringify({
-                textures: state.hasSkin
-                  ? { SKIN: { url: TEXTURE, metadata: { model: state.model } } }
-                  : {},
+                textures: {
+                  ...(state.hasSkin
+                    ? { SKIN: { url: TEXTURE, metadata: { model: state.model } } }
+                    : {}),
+                  ...(state.selectedCape
+                    ? {
+                        CAPE: {
+                          url: state.capes.find((cape) => cape.id === state.selectedCape)?.url,
+                        },
+                      }
+                    : {}),
+                },
               }),
             ).toString('base64'),
           },
         ],
       })
+    if (path.endsWith('/capes') && req.method() === 'GET')
+      return json({ capes: state.capes, selected: state.selectedCape })
+    if (path.endsWith('/capes') && req.method() === 'POST') {
+      state.capeUploads++
+      const cape = {
+        id: 'cape-' + state.capeUploads,
+        url: CAPE_TEXTURE,
+        createdAt: '2026-09-20T12:00:00Z',
+      }
+      state.capes.unshift(cape)
+      state.selectedCape = cape.id
+      return json({ cape }, 201)
+    }
+    if (path.endsWith('/cape') && req.method() === 'PUT') {
+      const cape = state.capes.find((item) => item.id === req.postDataJSON().capeId)
+      state.selectedCape = cape?.id ?? null
+      return empty()
+    }
+    if (path.includes('/capes/') && req.method() === 'DELETE') {
+      const id = path.split('/').pop()
+      const removed = state.capes.find((cape) => cape.id === id)
+      state.capes = state.capes.filter((cape) => cape.id !== id)
+      if (removed && state.selectedCape === removed.id) state.selectedCape = null
+      state.capeDeletes++
+      return empty()
+    }
     if (path.endsWith('/skin') && req.method() === 'PUT') {
       state.uploads++
       state.hasSkin = true
@@ -222,9 +262,14 @@ export async function mockApi(
     }
     return json({ error: 'NotFound', errorMessage: 'Unexpected test route ' + path }, 404)
   })
-  await page.route(TEXTURE, (route) =>
-    route.fulfill({ contentType: 'image/png', headers: cors, body: png() }),
-  )
+  await page.route(`${API}/textures/**`, (route) => {
+    const path = new URL(route.request().url()).pathname
+    route.fulfill({
+      contentType: 'image/png',
+      headers: cors,
+      body: path.includes('f'.repeat(64)) ? png() : png(32),
+    })
+  })
   return state
 }
 

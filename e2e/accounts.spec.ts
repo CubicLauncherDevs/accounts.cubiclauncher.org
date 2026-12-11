@@ -7,6 +7,7 @@ test('signs in through Discord and generates a token without persisting it', asy
   const api = await mockApi(page)
   await login(page)
   await expect(page.getByRole('heading', { name: 'Hola, TestPlayer.' })).toBeVisible()
+  await page.getByRole('button', { name: 'Generar token para el launcher' }).click()
   await expect(page.locator('.launcher-token')).toHaveText('1'.repeat(64))
   expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain(
     '1'.repeat(64),
@@ -186,6 +187,46 @@ test('loads a real WebGL viewer, previews locally, saves the model and restores 
   expect(
     await page.evaluate(() => sessionStorage.getItem('cubic-discord-session-v2')),
   ).toBeNull()
+})
+
+test('uploads a custom cape, selects it and removes it from the collection', async ({ page }) => {
+  const api = await mockApi(page)
+  await login(page)
+  await page.getByRole('link', { name: 'Capas', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Selector de capas' })).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'Sin capa' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  )
+  await page.getByLabel('Elegir archivo de capa').setInputFiles({
+    name: 'my-cape.png',
+    mimeType: 'image/png',
+    buffer: png(32),
+  })
+  await expect(page.getByRole('status').filter({ hasText: 'Capa subida' })).toBeVisible()
+  expect(api.capeUploads).toBe(1)
+  await expect(page.getByRole('radio', { name: 'Aplicar capa 1' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  )
+  await page.getByRole('radio', { name: 'Sin capa' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Capa quitada' })).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'Sin capa' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  )
+  await page.getByRole('radio', { name: 'Aplicar capa 1' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Capa aplicada' })).toBeVisible()
+  await page.getByRole('button', { name: 'Eliminar capa 1' }).click()
+  const modal = page.getByRole('dialog', { name: 'Eliminar capa' })
+  await expect(modal).toBeVisible()
+  await modal.getByRole('button', { name: 'Eliminar', exact: true }).click()
+  await expect(page.getByText('Capa eliminada de tu colección.')).toBeVisible()
+  expect(api.capeDeletes).toBe(1)
+  await expect(page.getByRole('radio', { name: 'Sin capa' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  )
 })
 
 test('validates PNG dimensions and enforces the classic model for legacy skins', async ({

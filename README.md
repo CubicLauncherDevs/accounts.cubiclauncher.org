@@ -2,7 +2,7 @@
 
 Frontend Vue para `https://accounts.cubiclauncher.org`, conectado al Worker CubAuth en `https://auth.cubiclauncher.org`.
 
-El acceso y el registro se hacen con Discord. Tras ingresar, el usuario puede elegir/cambiar su nombre, personalizar la skin y generar una contraseña temporal para el launcher: un token de un solo uso válido una hora.
+El acceso y el registro se hacen con Discord. Tras ingresar, el usuario puede elegir/cambiar su nombre, personalizar la skin, elegir entre sus capas personalizadas y generar una contraseña temporal para el launcher: un token de un solo uso válido una hora.
 
 La sesión web queda en `sessionStorage` de la pestaña. Los tokens del launcher solo se mantienen en memoria y desaparecen al recargar o al vencer. El callback OAuth usa un ticket temporal ligado al secreto de la pestaña que inició el flujo.
 
@@ -53,7 +53,7 @@ bun run test:unit -- --run
 bun run test:e2e
 ```
 
-Los tests E2E simulan Discord y la API e incluyen login, registro, generación de tokens, historial de nombres, skins y vistas móviles.
+Los tests E2E simulan Discord y la API e incluyen login, registro, generación de tokens, historial de nombres, skins, capas personalizadas y vistas móviles.
 
 ## Publicación
 

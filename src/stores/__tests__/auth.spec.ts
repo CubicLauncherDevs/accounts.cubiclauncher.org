@@ -151,6 +151,39 @@ describe('Discord session lifecycle', () => {
     await expect(store.deleteSkin()).rejects.toMatchObject({ status: 401 })
     expect(store.session).toBeNull()
   })
+  it('loads, selects and deletes capes through the authenticated endpoints', async () => {
+    sessionStorage.setItem(key, JSON.stringify(session))
+    const cape = {
+      id: 'cape-1',
+      url: 'https://auth.example.com/textures/' + 'd'.repeat(64),
+      createdAt: '2026-09-20T12:00:00Z',
+    }
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(Response.json({ capes: [cape], selected: cape.id }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetcher)
+    const store = useAuthStore()
+    await store.restore()
+    await store.loadCapes()
+    expect(store.capes).toEqual([cape])
+    expect(store.cape).toEqual({ url: cape.url })
+    await store.selectCape(null)
+    expect(store.cape).toBeNull()
+    await store.selectCape(cape.id)
+    expect(store.cape).toEqual({ url: cape.url })
+    await expect(store.deleteCape(cape.id)).resolves.toBeUndefined()
+    expect(store.capes).toEqual([])
+    expect(store.cape).toBeNull()
+    const [selectCall, deleteCall] = fetcher.mock.calls.slice(-2)
+    expect(selectCall?.[1]).toMatchObject({ method: 'PUT' })
+    expect(String(selectCall?.[1]?.body)).toContain(cape.id)
+    expect(deleteCall?.[0]).toContain(`/capes/${cape.id}`)
+    expect(deleteCall?.[1]).toMatchObject({ method: 'DELETE' })
+  })
   it('removes local credentials even when logout cannot reach the server', async () => {
     sessionStorage.setItem(key, JSON.stringify(session))
     vi.stubGlobal(

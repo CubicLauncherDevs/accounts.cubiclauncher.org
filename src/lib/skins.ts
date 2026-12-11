@@ -1,8 +1,14 @@
 export const MAX_SKIN_BYTES = 128 * 1024
+export const MAX_CAPE_BYTES = MAX_SKIN_BYTES
+export const MAX_CAPES = 10
 
 /** Read dimensions before the browser/3D viewer decodes the PNG. Server validation remains authoritative. */
-export async function validateSkinFile(file: File): Promise<{ width: number; height: number }> {
-  if (file.size > MAX_SKIN_BYTES) throw new Error('La skin supera los 128 KiB permitidos.')
+async function pngSize(
+  file: File,
+  kind: string,
+  maxBytes = MAX_SKIN_BYTES,
+): Promise<{ width: number; height: number }> {
+  if (file.size > maxBytes) throw new Error(`La ${kind} supera los 128 KiB permitidos.`)
   const header = new Uint8Array(await file.slice(0, 33).arrayBuffer())
   if (
     header.length < 33 ||
@@ -11,13 +17,23 @@ export async function validateSkinFile(file: File): Promise<{ width: number; hei
   )
     throw new Error('Elegí una imagen PNG válida.')
   const view = new DataView(header.buffer)
-  const width = view.getUint32(16),
-    height = view.getUint32(20)
-  if (width !== 64 || ![32, 64].includes(height))
-    throw new Error('La skin debe medir 64 × 64 o 64 × 32 píxeles.')
   if (header[28] !== 0 || (header[24] ?? 16) > 8)
     throw new Error('Usá un PNG no entrelazado de hasta 8 bits por canal.')
-  return { width, height }
+  return { width: view.getUint32(16), height: view.getUint32(20) }
+}
+
+export async function validateSkinFile(file: File): Promise<{ width: number; height: number }> {
+  const size = await pngSize(file, 'skin')
+  if (size.width !== 64 || ![32, 64].includes(size.height))
+    throw new Error('La skin debe medir 64 × 64 o 64 × 32 píxeles.')
+  return size
+}
+
+export async function validateCapeFile(file: File): Promise<{ width: number; height: number }> {
+  const size = await pngSize(file, 'capa', MAX_CAPE_BYTES)
+  if (size.width !== 64 || size.height !== 32)
+    throw new Error('La capa debe medir 64 × 32 píxeles.')
+  return size
 }
 
 export function referenceSkin(): HTMLCanvasElement {

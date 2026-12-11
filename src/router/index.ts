@@ -34,6 +34,12 @@ const router = createRouter({
           component: () => import('@/views/SkinView.vue'),
           meta: { title: 'Mi skin' },
         },
+        {
+          path: 'capes',
+          name: 'capes',
+          component: () => import('@/views/CapeView.vue'),
+          meta: { title: 'Mis capas' },
+        },
       ],
     },
     {

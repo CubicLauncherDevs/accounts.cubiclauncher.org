@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import { watch } from 'vue'
-import { PhUserCircle, PhTShirt } from '@phosphor-icons/vue'
+import { PhUserCircle, PhTShirt, PhFlagBanner } from '@phosphor-icons/vue'
 import { useAuthStore } from '@/stores/auth'
 import NoticeMessage from '@/components/NoticeMessage.vue'
 const auth = useAuthStore(),
@@ -29,6 +29,8 @@ watch(
         ><PhUserCircle :size="17" /> Mi cuenta</RouterLink
       ><RouterLink to="/account/skin" exact-active-class="active"
         ><PhTShirt :size="17" /> Apariencia</RouterLink
+      ><RouterLink to="/account/capes" exact-active-class="active"
+        ><PhFlagBanner :size="17" /> Capas</RouterLink
       >
     </nav>
     <NoticeMessage v-if="auth.notice" :message="auth.notice" />
