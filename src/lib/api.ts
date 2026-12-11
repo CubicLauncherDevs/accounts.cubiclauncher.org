@@ -153,15 +153,21 @@ export const post = <T>(path: string, body: unknown) =>
     body: JSON.stringify(body),
   })
 
-function textureUrl(value: unknown): string {
+export function textureUrl(value: unknown): string {
   if (typeof value !== 'string') throw new Error('Invalid URL')
   const url = new URL(value)
+  const apiOrigin = new URL(API_URL).origin
   const localDevelopment =
     import.meta.env.DEV &&
     url.protocol === 'http:' &&
     ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) &&
-    url.origin === new URL(API_URL).origin
-  if (url.username || url.password || (url.protocol !== 'https:' && !localDevelopment))
+    url.origin === apiOrigin
+  if (
+    url.username ||
+    url.password ||
+    (url.protocol !== 'https:' && !localDevelopment) ||
+    url.origin !== apiOrigin
+  )
     throw new Error('Invalid URL')
   return value
 }

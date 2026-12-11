@@ -6,6 +6,7 @@ import {
   parseSkin,
   post,
   request,
+  textureUrl,
   type AccountDetails,
   type AuthSession,
   type CapeOption,
@@ -30,6 +31,18 @@ function validSession(value: unknown): value is AuthSession {
     /^[a-f0-9]{32}$/.test(s.selectedProfile?.id ?? '') &&
     /^[A-Za-z0-9_]{3,16}$/.test(s.selectedProfile?.name ?? '')
   )
+}
+
+function isTrustedCape(value: unknown): value is CapeOption {
+  if (!value || typeof value !== 'object') return false
+  const candidate = value as Partial<CapeOption>
+  if (typeof candidate.id !== 'string') return false
+  try {
+    textureUrl(candidate.url)
+  } catch {
+    return false
+  }
+  return true
 }
 
 export const useAuthStore = defineStore('auth', () => {
@@ -244,9 +257,7 @@ export const useAuthStore = defineStore('auth', () => {
     if (revision !== generation) return
     if (!data || !Array.isArray(data.capes))
       throw new ApiError('No se pudieron cargar tus capas.', 502, 'InvalidResponse')
-    capes.value = data.capes.filter(
-      (item) => item && typeof item.id === 'string' && typeof item.url === 'string',
-    )
+    capes.value = data.capes.filter(isTrustedCape)
     const selected = capes.value.find((item) => item.id === data.selected)
     cape.value = selected ? { url: selected.url } : null
     capesLoaded.value = true
@@ -300,11 +311,18 @@ export const useAuthStore = defineStore('auth', () => {
       `/api/user/profile/${current.selectedProfile.id}/capes`,
       { method: 'POST', body: form },
     )
+    let url: string
+    try {
+      if (!result?.cape || typeof result.cape.id !== 'string') throw new Error('Invalid URL')
+      url = textureUrl(result.cape.url)
+    } catch {
+      throw new ApiError('El servidor devolvió una capa inválida.', 502, 'InvalidResponse')
+    }
     capes.value = [
-      result.cape,
-      ...capes.value.filter((item) => item.id !== result.cape.id && item.url !== result.cape.url),
+      { ...result.cape, url },
+      ...capes.value.filter((item) => item.id !== result.cape.id && item.url !== url),
     ]
-    cape.value = { url: result.cape.url }
+    cape.value = { url }
     capesLoaded.value = true
   }
 

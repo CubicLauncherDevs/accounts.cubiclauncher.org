@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, parseCape, parseSkin, request } from '../api'
+import { API_URL, ApiError, parseCape, parseSkin, request, textureUrl } from '../api'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -84,10 +84,12 @@ describe('API errors and texture payloads', () => {
     expect(
       parseSkin(
         profile({
-          textures: { SKIN: { url: 'https://example.com/skin', metadata: { model: 'slim' } } },
+          textures: {
+            SKIN: { url: `${API_URL}/textures/skin`, metadata: { model: 'slim' } },
+          },
         }),
       ),
-    ).toEqual({ url: 'https://example.com/skin', model: 'slim' })
+    ).toEqual({ url: `${API_URL}/textures/skin`, model: 'slim' })
     expect(parseSkin(profile({ textures: {} }))).toBeNull()
     expect(() =>
       parseSkin(profile({ textures: { SKIN: { url: 'javascript:alert(1)' } } })),
@@ -106,12 +108,21 @@ describe('API errors and texture payloads', () => {
       name: 'Player',
       properties: [{ name: 'textures', value: btoa(JSON.stringify(value)) }],
     })
-    expect(parseCape(profile({ textures: { CAPE: { url: 'https://example.com/cape' } } }))).toEqual({
-      url: 'https://example.com/cape',
+    expect(
+      parseCape(profile({ textures: { CAPE: { url: `${API_URL}/textures/cape` } } })),
+    ).toEqual({
+      url: `${API_URL}/textures/cape`,
     })
     expect(parseCape(profile({ textures: {} }))).toBeNull()
     expect(() =>
       parseCape(profile({ textures: { CAPE: { url: 'javascript:alert(1)' } } })),
     ).toThrow(ApiError)
+  })
+  it('rejects texture URLs outside the API origin, with credentials, or with unsafe schemes', () => {
+    expect(textureUrl(`${API_URL}/textures/skin`)).toBe(`${API_URL}/textures/skin`)
+    expect(() => textureUrl('https://example.com/skin')).toThrow()
+    expect(() => textureUrl(`${API_URL.replace('://', '://user:pass@')}/textures/skin`)).toThrow()
+    expect(() => textureUrl('javascript:alert(1)')).toThrow()
+    expect(() => textureUrl('data:image/png;base64,AAAA')).toThrow()
   })
 })

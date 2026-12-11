@@ -1,6 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAuthStore } from '../auth'
+import { API_URL } from '@/lib/api'
 
 const key = 'cubic-discord-session-v2'
 const session = {
@@ -155,7 +156,7 @@ describe('Discord session lifecycle', () => {
     sessionStorage.setItem(key, JSON.stringify(session))
     const cape = {
       id: 'cape-1',
-      url: 'https://auth.example.com/textures/' + 'd'.repeat(64),
+      url: `${API_URL}/textures/${'d'.repeat(64)}`,
       createdAt: '2026-09-20T12:00:00Z',
     }
     const fetcher = vi
@@ -183,6 +184,66 @@ describe('Discord session lifecycle', () => {
     expect(String(selectCall?.[1]?.body)).toContain(cape.id)
     expect(deleteCall?.[0]).toContain(`/capes/${cape.id}`)
     expect(deleteCall?.[1]).toMatchObject({ method: 'DELETE' })
+  })
+  it('drops capes with untrusted texture URLs without breaking the list', async () => {
+    sessionStorage.setItem(key, JSON.stringify(session))
+    const valid = {
+      id: 'cape-1',
+      url: `${API_URL}/textures/${'d'.repeat(64)}`,
+      createdAt: '2026-09-20T12:00:00Z',
+    }
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        Response.json({
+          capes: [
+            valid,
+            {
+              id: 'cape-2',
+              url: 'javascript:alert(1)',
+              createdAt: '2026-09-21T12:00:00Z',
+            },
+            {
+              id: 'cape-3',
+              url: 'https://example.com/cape.png',
+              createdAt: '2026-09-22T12:00:00Z',
+            },
+          ],
+          selected: valid.id,
+        }),
+      )
+    vi.stubGlobal('fetch', fetcher)
+    const store = useAuthStore()
+    await store.restore()
+    await store.loadCapes()
+    expect(store.capes).toEqual([valid])
+    expect(store.cape).toEqual({ url: valid.url })
+  })
+  it('rejects an uploaded cape whose URL is untrusted', async () => {
+    sessionStorage.setItem(key, JSON.stringify(session))
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        Response.json({
+          cape: {
+            id: 'cape-1',
+            url: 'javascript:alert(1)',
+            createdAt: '2026-09-20T12:00:00Z',
+          },
+        }),
+      )
+    vi.stubGlobal('fetch', fetcher)
+    const store = useAuthStore()
+    await store.restore()
+    await expect(store.uploadCape(new File([''], 'cape.png'))).rejects.toMatchObject({
+      status: 502,
+      code: 'InvalidResponse',
+      message: 'El servidor devolvió una capa inválida.',
+    })
+    expect(store.capes).toEqual([])
+    expect(store.cape).toBeNull()
   })
   it('removes local credentials even when logout cannot reach the server', async () => {
     sessionStorage.setItem(key, JSON.stringify(session))
