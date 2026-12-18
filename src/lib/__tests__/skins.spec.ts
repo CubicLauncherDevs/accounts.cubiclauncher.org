@@ -18,9 +18,13 @@ describe('skin preflight validation', () => {
     expect(await validateSkinFile(file(64, 64))).toEqual({ width: 64, height: 64 })
     expect(await validateSkinFile(file(64, 32))).toEqual({ width: 64, height: 32 })
   })
-  it('accepts only 64 × 32 cape files', async () => {
+  it('accepts 64 × 32 cape files and their multiples', async () => {
     expect(await validateCapeFile(file(64, 32))).toEqual({ width: 64, height: 32 })
+    expect(await validateCapeFile(file(128, 64))).toEqual({ width: 128, height: 64 })
+    expect(await validateCapeFile(file(1024, 512))).toEqual({ width: 1024, height: 512 })
     await expect(validateCapeFile(file(64, 64))).rejects.toThrow('64 × 32')
+    await expect(validateCapeFile(file(96, 48))).rejects.toThrow('64 × 32')
+    await expect(validateCapeFile(file(2048, 1024))).rejects.toThrow('64 × 32')
     await expect(validateCapeFile(file(64, 32, 1))).rejects.toThrow('entrelazado')
   })
   it('rejects invalid dimensions and interlaced files before image decoding', async () => {

@@ -1,6 +1,13 @@
 export const MAX_SKIN_BYTES = 128 * 1024
-export const MAX_CAPE_BYTES = MAX_SKIN_BYTES
+/** HD capes carry more detail than a skin; CubAuth accepts up to 1 MiB. */
+export const MAX_CAPE_BYTES = 1024 * 1024
 export const MAX_CAPES = 10
+/** Capes may be any whole multiple of 64 × 32 up to 1024 × 512. */
+const MAX_CAPE_SCALE = 16
+
+function bytesLabel(bytes: number): string {
+  return bytes >= 1024 * 1024 ? `${bytes / (1024 * 1024)} MiB` : `${bytes / 1024} KiB`
+}
 
 /** Read dimensions before the browser/3D viewer decodes the PNG. Server validation remains authoritative. */
 async function pngSize(
@@ -8,7 +15,7 @@ async function pngSize(
   kind: string,
   maxBytes = MAX_SKIN_BYTES,
 ): Promise<{ width: number; height: number }> {
-  if (file.size > maxBytes) throw new Error(`La ${kind} supera los 128 KiB permitidos.`)
+  if (file.size > maxBytes) throw new Error(`La ${kind} supera los ${bytesLabel(maxBytes)} permitidos.`)
   const header = new Uint8Array(await file.slice(0, 33).arrayBuffer())
   if (
     header.length < 33 ||
@@ -31,8 +38,12 @@ export async function validateSkinFile(file: File): Promise<{ width: number; hei
 
 export async function validateCapeFile(file: File): Promise<{ width: number; height: number }> {
   const size = await pngSize(file, 'capa', MAX_CAPE_BYTES)
-  if (size.width !== 64 || size.height !== 32)
-    throw new Error('La capa debe medir 64 × 32 píxeles.')
+  const fits =
+    size.width % 64 === 0 &&
+    size.width >= 64 &&
+    size.width <= 64 * MAX_CAPE_SCALE &&
+    size.height * 2 === size.width
+  if (!fits) throw new Error('La capa debe medir 64 × 32 píxeles o un múltiplo, hasta 1024 × 512.')
   return size
 }
 
