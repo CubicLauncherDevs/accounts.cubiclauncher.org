@@ -13,6 +13,7 @@ import {
 import CubicLogo from '@/components/CubicLogo.vue'
 import BanModal from '@/components/BanModal.vue'
 import NoticeMessage from '@/components/NoticeMessage.vue'
+import PixelSnow from '@/components/PixelSnow.vue'
 import { ApiError, errorInfo, request, type ServerMetadata } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth'
 
@@ -130,6 +131,7 @@ onMounted(async () => {
     <div class="auth-frame">
       <div class="auth-frame-inner">
         <section class="auth-showcase" aria-label="CubicLauncher Accounts">
+          <PixelSnow />
           <div class="showcase-content">
             <span class="eyebrow light-eyebrow">CUBICLAUNCHER ACCOUNTS</span>
             <CubicLogo class="showcase-logo" />

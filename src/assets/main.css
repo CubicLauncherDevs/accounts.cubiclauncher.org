@@ -379,16 +379,23 @@
   justify-content: center;
   padding: 48px 38px;
   min-width: 0;
+  overflow: hidden;
   color: #fff;
-  background: #111 url('/images/landscape.webp') center / cover;
+  background: #101a26 url('/images/bg-navidad.webp') center / cover;
   isolation: isolate;
 }
 .auth-showcase::before {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgb(5 8 12 / 48%), rgb(5 8 12 / 85%));
+  background:
+    linear-gradient(180deg, rgb(4 8 14 / 18%), rgb(4 8 14 / 84%)),
+    linear-gradient(120deg, rgb(0 0 0 / 30%), transparent 55%);
   z-index: -1;
+}
+.showcase-content {
+  position: relative;
+  z-index: 2;
 }
 .light-eyebrow {
   color: rgb(255 255 255 / 65%);
@@ -430,6 +437,7 @@
   position: absolute;
   bottom: 22px;
   left: 38px;
+  z-index: 2;
   font-size: 9px;
   color: rgb(255 255 255 / 48%);
 }
