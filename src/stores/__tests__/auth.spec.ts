@@ -261,4 +261,34 @@ describe('Discord session lifecycle', () => {
     expect(sessionStorage.getItem(key)).toBeNull()
     expect(store.notice).toContain('revocación')
   })
+  it('captures ban details for the modal only from the authenticated exchange', async () => {
+    sessionStorage.setItem('cubic-discord-verifier', 'f'.repeat(64))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockResolvedValue(
+        Response.json(
+          {
+            error: 'AccountBanned',
+            errorMessage: 'This account is disabled.',
+            details: {
+              banReason: 'Incumplimiento de las normas',
+              bannedAt: '2026-10-01T12:00:00.000Z',
+            },
+          },
+          { status: 403 },
+        ),
+      ),
+    )
+    const store = useAuthStore()
+    await expect(store.finishDiscord('c'.repeat(64))).rejects.toMatchObject({
+      code: 'AccountBanned',
+    })
+    expect(store.session).toBeNull()
+    expect(store.banNotice).toEqual({
+      reason: 'Incumplimiento de las normas',
+      bannedAt: '2026-10-01T12:00:00.000Z',
+    })
+    store.dismissBan()
+    expect(store.banNotice).toBeNull()
+  })
 })

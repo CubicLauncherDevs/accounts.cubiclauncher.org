@@ -43,6 +43,11 @@ export interface ServerMetadata {
   discordInviteUrl?: string
 }
 
+export interface AccountBan {
+  reason: string | null
+  bannedAt: string | null
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -50,6 +55,7 @@ export class ApiError extends Error {
     public code = 'ConnectionError',
     public diagnostic = '',
     public presentation: 'inline' | 'toast' = 'inline',
+    public ban?: AccountBan,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -114,7 +120,13 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     const error = (body ?? {}) as {
       error?: string
       errorMessage?: string
-      details?: { operation?: string; upstreamStatus?: number; upstreamCode?: string }
+      details?: {
+        operation?: string
+        upstreamStatus?: number
+        upstreamCode?: string
+        banReason?: unknown
+        bannedAt?: unknown
+      }
     }
     const code = error.error ?? 'RequestFailed'
     let message = messages[code] ?? error.errorMessage ?? 'No se pudo completar la operación.'
@@ -141,7 +153,21 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     ]
       .filter(Boolean)
       .join(' · ')
-    throw new ApiError(message, response.status, code, diagnostic)
+    const ban: AccountBan | undefined =
+      code === 'AccountBanned' && details
+        ? {
+            reason:
+              typeof details.banReason === 'string' && details.banReason.length > 0
+                ? details.banReason
+                : null,
+            bannedAt:
+              typeof details.bannedAt === 'string' &&
+              !Number.isNaN(Date.parse(details.bannedAt))
+                ? details.bannedAt
+                : null,
+          }
+        : undefined
+    throw new ApiError(message, response.status, code, diagnostic, 'inline', ban)
   }
   return body as T
 }

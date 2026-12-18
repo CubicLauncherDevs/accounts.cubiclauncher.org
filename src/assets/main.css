@@ -1571,6 +1571,53 @@
   gap: 10px;
   flex-wrap: wrap;
 }
+.ban-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.ban-heading p {
+  color: var(--cl-text);
+  font-size: 12px;
+}
+.ban-heading-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border: 1px solid color-mix(in srgb, var(--cl-danger) 30%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--cl-danger) 8%, var(--cl-surface));
+  color: var(--cl-danger);
+}
+.ban-reason {
+  padding: 12px;
+  border: 1px solid var(--cl-border);
+  border-left: 3px solid var(--cl-danger);
+  border-radius: var(--radius);
+  background: var(--cl-base);
+}
+.ban-reason span {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--cl-dim);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.ban-reason p {
+  color: var(--cl-text);
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ban-date {
+  font-size: 10px;
+  color: var(--cl-dim);
+}
 .connection-notice {
   position: fixed;
   top: calc(var(--navbar-height) + 14px);

@@ -7,6 +7,7 @@ import {
   post,
   request,
   textureUrl,
+  type AccountBan,
   type AccountDetails,
   type AuthSession,
   type CapeOption,
@@ -55,6 +56,7 @@ export const useAuthStore = defineStore('auth', () => {
   const account = ref<AccountDetails | null>(null)
   const restoreError = ref<unknown>(null)
   const notice = ref('')
+  const banNotice = ref<AccountBan | null>(null)
   const profile = computed(() => session.value?.selectedProfile ?? null)
   let restorePromise: Promise<void> | undefined
   let generation = 0
@@ -77,7 +79,18 @@ export const useAuthStore = defineStore('auth', () => {
     capesLoaded.value = false
     profileLoaded.value = false
     account.value = null
+    banNotice.value = null
     persist(null)
+  }
+
+  function dismissBan() {
+    banNotice.value = null
+  }
+
+  /** The server only includes ban details after Discord and the tab verifier are checked. */
+  function captureBan(error: unknown) {
+    if (error instanceof ApiError && error.code === 'AccountBanned')
+      banNotice.value = error.ban ?? { reason: null, bannedAt: null }
   }
 
   /** The Worker keeps the web session in an HttpOnly cookie, so a new tab can recover it. */
@@ -164,6 +177,7 @@ export const useAuthStore = defineStore('auth', () => {
     account.value = null
     restoreError.value = null
     notice.value = ''
+    banNotice.value = null
     persist(result)
   }
 
@@ -216,10 +230,16 @@ export const useAuthStore = defineStore('auth', () => {
         403,
         'DiscordStateExpired',
       )
-    const result = await post<{ session?: AuthSession; registrationToken?: string }>(
-      '/discord/exchange',
-      { code, verifier, ...(migrationToken ? { migrationToken } : {}) },
-    )
+    let result: { session?: AuthSession; registrationToken?: string }
+    try {
+      result = await post<{ session?: AuthSession; registrationToken?: string }>(
+        '/discord/exchange',
+        { code, verifier, ...(migrationToken ? { migrationToken } : {}) },
+      )
+    } catch (error) {
+      captureBan(error)
+      throw error
+    }
     if (result.session) acceptLogin(result.session)
     else if (!result.registrationToken)
       throw new ApiError('El servidor devolvió una respuesta inválida.')
@@ -227,10 +247,16 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function registerDiscord(username: string, registrationToken: string) {
-    const result = await post<{ session: AuthSession }>('/discord/register', {
-      username,
-      registrationToken,
-    })
+    let result: { session: AuthSession }
+    try {
+      result = await post<{ session: AuthSession }>('/discord/register', {
+        username,
+        registrationToken,
+      })
+    } catch (error) {
+      captureBan(error)
+      throw error
+    }
     acceptLogin(result.session)
   }
 
@@ -446,6 +472,8 @@ export const useAuthStore = defineStore('auth', () => {
     account,
     restoreError,
     notice,
+    banNotice,
+    dismissBan,
     restore,
     startDiscord,
     migrateLegacy,

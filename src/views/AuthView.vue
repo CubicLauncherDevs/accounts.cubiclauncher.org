@@ -11,6 +11,7 @@ import {
   PhCaretDown,
 } from '@phosphor-icons/vue'
 import CubicLogo from '@/components/CubicLogo.vue'
+import BanModal from '@/components/BanModal.vue'
 import NoticeMessage from '@/components/NoticeMessage.vue'
 import { ApiError, errorInfo, request, type ServerMetadata } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth'
@@ -265,5 +266,6 @@ onMounted(async () => {
         </section>
       </div>
     </div>
+    <BanModal :invite="invite" />
   </div>
 </template>

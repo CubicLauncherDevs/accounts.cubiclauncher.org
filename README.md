@@ -6,6 +6,8 @@ El acceso y el registro se hacen con Discord. Tras ingresar, el usuario puede el
 
 La sesión web queda en `sessionStorage` de la pestaña. Los tokens del launcher solo se mantienen en memoria y desaparecen al recargar o al vencer. El callback OAuth usa un ticket temporal ligado al secreto de la pestaña que inició el flujo.
 
+Si la cuenta está suspendida, el Worker responde `403 AccountBanned` con el motivo y la fecha solo después de verificar Discord y el verifier de la pestaña iniciadora. La web captura esa respuesta y muestra el modal accesible `BanModal.vue` con el motivo, la fecha y un acceso al Discord de soporte. El motivo nunca viaja en la URL ni se guarda en el almacenamiento del navegador.
+
 ## Desarrollo
 
 ```sh
@@ -53,7 +55,7 @@ bun run test:unit -- --run
 bun run test:e2e
 ```
 
-Los tests E2E simulan Discord y la API e incluyen login, registro, generación de tokens, historial de nombres, skins, capas personalizadas y vistas móviles.
+Los tests unitarios (`bun run test:unit -- --run`), `bun run type-check` y `bun run build-only` cubren el modal de suspensión y el parseo de `AccountBanned`. Los tests E2E simulan Discord y la API e incluyen login, registro, generación de tokens, historial de nombres, skins, capas personalizadas, vistas móviles y suspensión con motivo. En el entorno actual los E2E no pueden ejecutarse porque Chromium no inicia sin la biblioteca del sistema `libglib-2.0.so.0`; hay que correrlos en una máquina o CI con las dependencias de Playwright instaladas (`bunx playwright install --with-deps chromium`) antes de publicar cambios del frontend.
 
 ## Publicación
 

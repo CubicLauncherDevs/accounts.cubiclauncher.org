@@ -82,6 +82,27 @@ test('explains the server membership requirement without creating a session', as
   ).toBeNull()
 })
 
+test('shows the suspension reason in a modal without creating a session', async ({ page }) => {
+  await mockApi(page, { loginError: 'banned' })
+  await page.goto('/login')
+  await page.getByRole('button', { name: 'Continuar con Discord' }).click()
+  const modal = page.getByRole('dialog', { name: 'Cuenta suspendida' })
+  await expect(modal).toBeVisible()
+  await expect(modal).toContainText('Motivo de la suspensión')
+  await expect(modal).toContainText('Incumplimiento de las normas')
+  await expect(modal).toContainText('1 de octubre de 2026')
+  await expect(modal.getByRole('link', { name: 'Contactar soporte' })).toHaveAttribute(
+    'href',
+    'https://discord.com/invite/7VaqSrPukm',
+  )
+  expect(
+    await page.evaluate(() => sessionStorage.getItem('cubic-discord-session-v2')),
+  ).toBeNull()
+  expect(page.url()).not.toContain('code=')
+  await modal.getByRole('button', { name: 'Entendido' }).click()
+  await expect(modal).toBeHidden()
+})
+
 test('rejects a copied OAuth callback without the initiating tab secret', async ({ page }) => {
   await mockApi(page)
   await page.goto('/login#code=' + 'c'.repeat(64))

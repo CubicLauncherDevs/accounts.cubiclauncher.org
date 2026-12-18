@@ -133,6 +133,15 @@ export async function mockApi(
           {
             error:
               options.loginError === 'banned' ? 'AccountBanned' : 'DiscordMembershipRequired',
+            ...(options.loginError === 'banned'
+              ? {
+                  errorMessage: 'This account is disabled.',
+                  details: {
+                    banReason: 'Incumplimiento de las normas',
+                    bannedAt: '2026-10-01T12:00:00.000Z',
+                  },
+                }
+              : {}),
           },
           403,
         )
