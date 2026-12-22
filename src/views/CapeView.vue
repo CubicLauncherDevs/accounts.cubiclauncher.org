@@ -200,7 +200,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
           <p v-if="!auth.capes.length && !loading" class="field-hint cape-empty">
-            Todavía no subiste capas. Elegí un PNG de 64 × 32 para comenzar.
+            Todavía no subiste capas. Elegí un PNG de 64 × 32 o HD para comenzar.
           </p>
           <div class="cape-upload">
             <label
@@ -226,7 +226,7 @@ onBeforeUnmount(() => {
               ><small>{{
                 atLimit
                   ? 'Eliminá una capa para subir otra'
-                  : 'PNG · 64 × 32 · Hasta 128 KiB'
+                  : 'PNG · 64 × 32 o HD hasta 1024 × 512 · Hasta 1 MiB'
               }}</small>
             </label>
             <div v-if="pendingPreview" class="selected-file">
